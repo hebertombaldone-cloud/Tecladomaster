@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teclado IA — prévia do layout recuado</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #eceef1; color: #1b1b1f; min-height: 100vh; display: flex; flex-direction: column; }
+  header { padding: 18px 16px 8px; text-align: center; }
+  header h1 { font-size: 20px; font-weight: 700; }
+  header p { font-size: 13px; color: #5b5f6a; margin-top: 4px; }
+  .campo { margin: 14px 16px; background: #fff; border-radius: 16px; padding: 16px; min-height: 96px; font-size: 18px; line-height: 1.45; box-shadow: 0 1px 4px rgba(0,0,0,.08); word-break: break-word; }
+  .campo:empty::before { content: "Toque nas teclas para testar…"; color: #9aa0ab; }
+  .controles { display: flex; gap: 8px; justify-content: center; padding: 0 16px 12px; flex-wrap: wrap; }
+  .controles button { border: 1px solid #cfd3da; background: #fff; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .controles button.ativo { background: #1b1b1f; color: #fff; border-color: #1b1b1f; }
+  .teclado { margin-top: auto; background: #e3e5e9; padding: 8px 5px 18px; }
+  .fileira { display: flex; gap: 5px; margin-bottom: 10px; }
+  .fileira:last-child { margin-bottom: 0; }
+  .tecla { flex: 1 1 0; height: 50px; border: none; border-radius: 9px; background: #fff; font-size: 21px; color: #1b1b1f; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.14); position: relative; user-select: none; touch-action: manipulation; }
+  .tecla:active { background: #d7dae0; }
+  .tecla .dica { position: absolute; top: 3px; right: 6px; font-size: 10px; color: #8a8f99; }
+  .tecla.especial { background: #c9ccd4; font-size: 16px; }
+  .tecla.larga { flex-grow: 1.5; }
+  .tecla.espaco { flex-grow: 4; font-size: 13px; color: #8a8f99; }
+  .recuo { flex: 0.5 1 0; }
+  .destaque { outline: 2px dashed #e5484d; outline-offset: 2px; }
+  .nota { text-align: center; font-size: 12px; color: #5b5f6a; padding: 10px 16px 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Teclado IA — prévia do layout</h1>
+  <p>Fileira central recuada: meia tecla de espaço ao lado do <strong>A</strong> e do <strong>L</strong></p>
+</header>
+
+<div class="campo" id="campo"></div>
+
+<div class="controles">
+  <button id="btnRecuado" class="ativo" onclick="alternar(true)">Fileira central recuada</button>
+  <button id="btnCedilla" onclick="alternar(false)">Com tecla Ç (antigo)</button>
+</div>
+
+<div class="teclado" id="teclado"></div>
+<p class="nota">Segure a tecla <strong>C</strong> para sair o <strong>Ç</strong>. Prévia visual — o app de verdade é o Teclado IA.</p>
+
+<script>
+  const campo = document.getElementById('campo');
+  const teclado = document.getElementById('teclado');
+  let recuado = true, maiuscula = false, timer = null, segurou = false;
+
+  function tecla(rotulo, acao, classe, dica) {
+    const b = document.createElement('button');
+    b.className = 'tecla' + (classe ? ' ' + classe : '');
+    b.innerHTML = rotulo + (dica ? '<span class="dica">' + dica + '</span>' : '');
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); segurou = false;
+      if (rotulo.toLowerCase() === 'c') {
+        timer = setTimeout(() => { segurou = true; escrever(maiuscula ? 'Ç' : 'ç'); }, 400);
+      }
+    });
+    b.addEventListener('pointerup', e => {
+      e.preventDefault(); clearTimeout(timer);
+      if (!segurou) acao();
+    });
+    b.addEventListener('pointerleave', () => clearTimeout(timer));
+    return b;
+  }
+  function escrever(t) { campo.textContent += t; }
+  function letra(c) { return () => { escrever(maiuscula ? c.toUpperCase() : c); if (maiuscula) { maiuscula = false; montar(); } }; }
+
+  function montar() {
+    teclado.innerHTML = '';
+    const numeros = '1234567890', f1 = 'qwertyuiop', f2 = 'asdfghjkl', f3 = 'zxcvbnm';
+    const linha = () => { const d = document.createElement('div'); d.className = 'fileira'; teclado.appendChild(d); return d; };
+
+    let r = linha();
+    numeros.split('').forEach(n => r.appendChild(tecla(n, () => escrever(n))));
+
+    r = linha();
+    f1.split('').forEach((c, i) => r.appendChild(tecla(maiuscula ? c.toUpperCase() : c, letra(c), '', numeros[i])));
+
+    r = linha();
+    if (recuado) { const s = document.createElement('div'); s.className = 'recuo'; r.appendChild(s); }
+    f2.split('').forEach(c => {
+      const t = tecla(maiuscula ? c.toUpperCase() : c, letra(c));
+      if (recuado && (c === 'a' || c === 'l')) t.classList.add('destaque');
+      r.appendChild(t);
+    });
+    if (recuado) { const s = document.createElement('div'); s.className = 'recuo'; r.appendChild(s); }
+    else r.appendChild(tecla(maiuscula ? 'Ç' : 'ç', letra('ç')));
+
+    r = linha();
+    r.appendChild(tecla('⇧', () => { maiuscula = !maiuscula; montar(); }, 'especial larga'));
+    f3.split('').forEach(c => r.appendChild(tecla(maiuscula ? c.toUpperCase() : c, letra(c))));
+    r.appendChild(tecla('⌫', () => { campo.textContent = campo.textContent.slice(0, -1); }, 'especial larga'));
+
+    r = linha();
+    r.appendChild(tecla('?123', () => {}, 'especial larga'));
+    r.appendChild(tecla(',', () => escrever(',')));
+    r.appendChild(tecla('😊', () => escrever('😊')));
+    r.appendChild(tecla('português', () => escrever(' '), 'espaco'));
+    r.appendChild(tecla('.', () => escrever('.')));
+    r.appendChild(tecla('⏎', () => escrever('\n'), 'especial larga'));
+  }
+  function alternar(v) {
+    recuado = v;
+    document.getElementById('btnRecuado').classList.toggle('ativo', v);
+    document.getElementById('btnCedilla').classList.toggle('ativo', !v);
+    montar();
+  }
+  montar();
+</script>
+</body>
+</html>
